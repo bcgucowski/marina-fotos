@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f9e3e7">
+<meta name="robots" content="noindex,noarchive">
+<title>Marina · Book fotográfico</title>
+<link rel="stylesheet" href="galeria.css">
+</head>
+<body id="topo">
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3.8 13C-3 5.7 6.7-.5 12 6.1 17.3-.5 27 5.7 20.2 13Z"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+</svg>
+<header>
+<div><small>Book fotográfico</small><h1>Marina</h1></div>
+<p>Toque para ampliar. Marque suas favoritas com o coração ou baixe a foto original.</p>
+</header>
+<main>
+<nav aria-label="Filtrar fotos">
+<div class="row">
+<button id="all" aria-pressed="true">Todas <span></span></button>
+<button id="saved" aria-pressed="false"><svg aria-hidden="true"><use href="#heart"/></svg> Favoritas <span></span></button>
+</div>
+<input id="search" type="search" placeholder="Buscar por número" aria-label="Buscar por número ou nome do arquivo">
+</nav>
+<section id="grid" aria-label="Fotos de Marina"></section>
+<p id="empty" role="status" hidden></p>
+</main>
+<footer><span>Para Marina, com carinho ♡</span><a href="#topo">Voltar ao topo ↑</a></footer>
+<dialog id="viewer" aria-label="Foto ampliada">
+<div class="row"><span id="counter" aria-live="polite"></span><button id="close" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+<img id="photo" alt="">
+<div class="row">
+<button id="prev" aria-label="Foto anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<a class="download" id="download" download><svg aria-hidden="true"><use href="#down"/></svg>Baixar original</a>
+<button id="next" aria-label="Próxima foto"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+</dialog>
+<script>
+const ids = [4120,4170,4181,4038,4039,4040,4041,4043,4044,4045,4049,4053,4054,4056,4061,4063,4064,4065,4067,4068,4073,4075,4077,4078,4079,4080,4082,4083,4084,4086,4087,4088,4090,4091,4093,4094,4095,4096,4097,4099,4101,4102,4104,4105,4106,4107,4108,4109,4110,4111,4113,4114,4115,4116,4117,4118,4121,4122,4123,4124,4125,4126,4127,4128,4129,4130,4131,4132,4133,4134,4135,4136,4137,4138,4139,4140,4141,4142,4143,4144,4146,4148,4149,4150,4151,4152,4153,4154,4155,4156,4158,4159,4160,4161,4164,4165,4168,4169,4171,4172,4173,4174,4175,4176,4177,4178,4179,4180,4182];
+const get = id => document.getElementById(id);
+const grid = get('grid'), viewer = get('viewer'), photo = get('photo');
+const file = id => 'DSC_' + id + '.jpg';
+const local = location.protocol === 'file:';
+const original = id => (local ? 'Highlights/' : 'https://github.com/bcgucowski/marina-fotos/releases/download/originais/') + file(id);
+const key = 'marina-favoritas-v1';
+let favorites = new Set(), onlySaved = false, shown = [], current = 0;
+try { favorites = new Set(JSON.parse(localStorage.getItem(key) || '[]').filter(id => ids.includes(id))); } catch {}
+function render() {
+  const q = get('search').value.toLowerCase().trim();
+  shown = ids.filter(id => (!onlySaved || favorites.has(id)) && file(id).toLowerCase().includes(q));
+  get('all').lastElementChild.textContent = ids.length;
+  get('saved').lastElementChild.textContent = favorites.size;
+  get('all').setAttribute('aria-pressed', !onlySaved);
+  get('saved').setAttribute('aria-pressed', onlySaved);
+  get('empty').hidden = shown.length > 0;
+  get('empty').textContent = onlySaved && !favorites.size ? 'Toque no coração de uma foto para guardá-la aqui.' : 'Nenhuma foto encontrada. Tente outro número.';
+  grid.innerHTML = shown.map((id,i) => `
+    <article class="${[4115,4116].includes(id)?'wide':''}">
+      <button class="open" data-index="${i}" aria-label="Ampliar foto ${id}">
+        <img loading="${i<4?'eager':'lazy'}" src="miniaturas/${file(id)}" alt="Marina · foto ${id}">
+      </button>
+      <button class="heart" data-id="${id}" aria-label="Favoritar foto ${id}" aria-pressed="${favorites.has(id)}"><svg aria-hidden="true"><use href="#heart"/></svg></button>
+      <div class="info row">Nº ${id}<a href="${original(id)}" download="${file(id)}" aria-label="Baixar original ${id}" title="Baixar original"><svg aria-hidden="true"><use href="#down"/></svg></a></div>
+    </article>`).join('');
+}
+grid.onclick = event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.classList.contains('open')) {
+    show(+button.dataset.index);
+    viewer.showModal();
+    return;
+  }
+  const id = +button.dataset.id;
+  if (favorites.has(id)) favorites.delete(id);
+  else favorites.add(id);
+  try { localStorage.setItem(key, JSON.stringify([...favorites])); } catch {}
+  if (onlySaved) render();
+  else {
+    button.setAttribute('aria-pressed', favorites.has(id));
+    get('saved').lastElementChild.textContent = favorites.size;
+  }
+};
+function show(i) {
+  current = (i + shown.length) % shown.length;
+  const id = shown[current];
+  get('counter').textContent = 'Nº ' + id + ' · ' + (current + 1) + ' de ' + shown.length;
+  get('download').href = original(id);
+  get('download').download = file(id);
+  photo.alt = 'Marina · foto ' + id;
+  photo.src = 'miniaturas/' + file(id);
+  const larger = new Image();
+  larger.onload = () => { if (shown[current] === id && viewer.open) photo.src = larger.src; };
+  larger.src = 'ampliadas/' + file(id);
+}
+get('search').oninput = render;
+get('all').onclick = () => {onlySaved = false; render()};
+get('saved').onclick = () => {onlySaved = true; render()};
+get('close').onclick = () => viewer.close();
+get('prev').onclick = () => show(current-1);
+get('next').onclick = () => show(current+1);
+viewer.onkeydown = e => {
+  if (e.key === 'ArrowLeft') show(current-1);
+  if (e.key === 'ArrowRight') show(current+1);
+};
+let start;
+photo.ontouchstart = e => { start = e.touches.length === 1 ? e.touches[0] : null };
+photo.ontouchend = e => {
+  if (!start || e.touches.length) return;
+  const end = e.changedTouches[0], dx = end.clientX - start.clientX;
+  if (Math.abs(dx) > Math.max(50, Math.abs(end.clientY - start.clientY))) show(current - Math.sign(dx));
+  start = null;
+};
+render();
+</script>
+</body>
+</html>
